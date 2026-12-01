@@ -1,0 +1,972 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MediExplain AI — Discharge Summary Explainer</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Kannada:wght@400;600;700&family=Noto+Sans+Devanagari:wght@400;600;700&family=Noto+Sans+Tamil:wght@400;600;700&family=Noto+Sans+Telugu:wght@400;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans Kannada', 'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans Telugu', sans-serif;
+      background-color: #EDF2F7;
+    }
+    .tab-btn {
+      position: relative;
+      transition: color 0.15s ease;
+    }
+    .tab-btn.active {
+      color: #1D70D8;
+      font-weight: 600;
+    }
+    .tab-btn.active::after {
+      content: '';
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -1px;
+      height: 2.5px;
+      background-color: #1D70D8;
+      border-radius: 9999px;
+    }
+    input[type="range"].audio-seek {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      border-radius: 9999px;
+      background: #CBD5E1;
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"].audio-seek::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #1D70D8;
+      cursor: pointer;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+    }
+  </style>
+</head>
+<body class="min-h-screen text-slate-800 flex flex-col">
+
+  <!-- Top Navigation Bar (Full-Width, Dark Navy #1B2B4B) -->
+  <header class="w-full bg-[#1B2B4B] text-white shadow-md">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-4">
+      <!-- Left: Brand + Divider + Tagline -->
+      <div class="flex items-center gap-4 flex-wrap">
+        <div class="flex items-center gap-3">
+          <!-- Red heart icon with white ECG pulse line -->
+          <div class="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center shrink-0">
+            <svg class="w-7 h-7" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M16 28.5C16 28.5 4 21.1 4 12.2C4 8.2 7.1 5 11 5C13.3 5 15.3 6.2 16 7.9C16.7 6.2 18.7 5 21 5C24.9 5 28 8.2 28 12.2C28 21.1 16 28.5 16 28.5Z" fill="#EF4444"/>
+              <path d="M7 15.5H11.5L13.5 11.5L16.2 20L18.5 13.5L20 15.5H25" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+          <div>
+            <h1 class="text-lg sm:text-xl font-bold tracking-tight leading-tight">MediExplain AI</h1>
+            <p class="text-xs text-slate-300 leading-tight">Understand your health better</p>
+          </div>
+        </div>
+
+        <!-- Subtle vertical divider -->
+        <div class="hidden md:block h-8 w-px bg-white/20"></div>
+
+        <!-- Center-Left Tagline -->
+        <p class="hidden md:block text-sm text-slate-200 font-normal">
+          Your discharge instructions, simplified in your language.
+        </p>
+      </div>
+
+      <!-- Right: Hackathon Badge, Doctor-Review Toggle, Simulate Hallucination Checkbox -->
+      <div class="flex items-center gap-3 sm:gap-4 flex-wrap">
+        <span class="px-3 py-1 rounded-full bg-[#1D70D8] text-white text-xs font-semibold tracking-wide shadow-sm">
+          NLP Hackathon – PS-01
+        </span>
+
+        <!-- Doctor-Review Mode Toggle -->
+        <label class="flex items-center gap-2 cursor-pointer select-none text-xs sm:text-sm text-slate-200 hover:text-white">
+          <input type="checkbox" id="doctorReviewToggle" class="sr-only peer" />
+          <div class="w-9 h-5 bg-slate-600 peer-checked:bg-[#1D70D8] rounded-full relative transition-colors after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-4"></div>
+          <span class="font-medium">Doctor-Review Mode</span>
+        </label>
+
+        <!-- Demo: Simulate Hallucination Checkbox -->
+        <label class="flex items-center gap-1.5 cursor-pointer select-none text-xs text-amber-200 hover:text-amber-100 bg-white/5 px-2.5 py-1.5 rounded-lg border border-white/10">
+          <input type="checkbox" id="simulateHallucination" class="rounded border-slate-400 text-amber-500 focus:ring-amber-500" />
+          <span>Demo: Simulate Hallucination</span>
+        </label>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Grid -->
+  <main class="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-6">
+    <div class="flex flex-col lg:flex-row gap-6 items-start">
+
+      <!-- LEFT PANEL (~30% width): Input & Controls Card -->
+      <section class="w-full lg:w-[30%] bg-white rounded-2xl shadow-sm p-5 sm:p-6 flex flex-col gap-5">
+        <!-- Upload Section Header -->
+        <div class="text-center flex flex-col items-center">
+          <div class="w-12 h-12 rounded-full bg-[#EBF4FF] flex items-center justify-center mb-2.5">
+            <!-- Blue cloud-upload icon -->
+            <svg class="w-6 h-6 text-[#1D70D8]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+            </svg>
+          </div>
+          <h2 class="text-lg font-bold text-slate-900">Upload Discharge Summary</h2>
+          <p class="text-xs text-slate-500 mt-0.5">Upload a PDF or image, or paste the text</p>
+        </div>
+
+        <!-- Dashed Upload Dropzone -->
+        <div>
+          <input type="file" id="fileInput" accept=".pdf,.txt,.jpg,.jpeg,.png" class="hidden" />
+          <div id="dropzone" class="border-2 border-dashed border-slate-300 hover:border-[#1D70D8] bg-slate-50/70 hover:bg-[#EBF4FF]/40 rounded-xl p-4 text-center cursor-pointer transition-colors">
+            <p class="text-sm font-medium text-slate-700">Drag &amp; drop file here or <span class="text-[#1D70D8] underline">browse</span></p>
+            <p class="text-xs text-slate-400 mt-1">Supports .pdf, .txt, .jpg, .png</p>
+          </div>
+
+          <!-- Uploaded File Pill (Hidden until file selected) -->
+          <div id="filePillContainer" class="hidden mt-3 flex flex-col items-center gap-2">
+            <div class="w-full flex items-center justify-between gap-2 bg-[#F4F6F9] border border-slate-200 rounded-xl px-3.5 py-2.5">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <svg class="w-5 h-5 text-[#1D70D8] shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                </svg>
+                <span id="fileNameText" class="text-sm font-medium text-slate-800 truncate">discharge_summary.pdf</span>
+              </div>
+              <svg class="w-5 h-5 text-emerald-500 shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
+              </svg>
+            </div>
+            <button type="button" id="changeFileBtn" class="text-xs font-semibold text-[#1D70D8] hover:underline">
+              Change File
+            </button>
+          </div>
+
+          <!-- Multi-Page PDF Dropdown (Shown automatically when page_count > 1) -->
+          <div id="pageSelectorContainer" class="hidden mt-3 bg-[#EBF4FF] border border-blue-200 rounded-xl p-3">
+            <label for="pageSelect" class="block text-xs font-semibold text-slate-700 mb-1.5">
+              Select Page / Patient
+            </label>
+            <select id="pageSelect" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#1D70D8]">
+              <option value="1">Page 1</option>
+            </select>
+          </div>
+
+          <!-- Toggle Link: Or paste report text -->
+          <div class="mt-2.5 text-center">
+            <button type="button" id="togglePasteBtn" class="text-xs font-medium text-[#1D70D8] hover:underline">
+              Or paste report text
+            </button>
+          </div>
+
+          <!-- Paste Textarea (Hidden by default) -->
+          <div id="pasteContainer" class="hidden mt-2.5">
+            <div class="flex items-center justify-between mb-1">
+              <span class="text-xs font-medium text-slate-600">Discharge Summary Text</span>
+              <button type="button" id="loadSampleBtn" class="text-xs font-semibold text-[#1D70D8] hover:underline">
+                Load Sample Report
+              </button>
+            </div>
+            <textarea id="pasteTextarea" rows="5" placeholder="Paste English discharge summary text here..." class="w-full rounded-xl border border-slate-300 p-3 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#1D70D8] resize-y"></textarea>
+          </div>
+        </div>
+
+        <!-- Language Selector -->
+        <div>
+          <div class="flex items-center gap-2 mb-2.5">
+            <svg class="w-4 h-4 text-[#1D70D8]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9" />
+            </svg>
+            <span class="text-sm font-semibold text-slate-800">Select Language</span>
+          </div>
+
+          <!-- 2x2 Grid of Rounded Language Buttons -->
+          <div class="grid grid-cols-2 gap-2.5" id="languageGrid">
+            <button type="button" data-lang="kn" class="lang-btn flex items-center justify-between px-3 py-2.5 rounded-xl text-xs sm:text-sm font-medium bg-[#1D70D8] text-white shadow-sm transition-all">
+              <span class="truncate">ಕನ್ನಡ / Kannada</span>
+              <svg class="lang-check w-4 h-4 text-white shrink-0 ml-1" fill="currentColor" viewBox="0 0 20 20">
+                <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd" />
+              </svg>
+            </button>
+            <button type="button" data-lang="hi" class="lang-btn flex items-center justify-between px-3 py-2.5 rounded-xl text-xs sm:text-sm font-medium bg-[#F4F6F9] text-slate-800 hover:bg-slate-200 transition-all">
+              <span class="truncate">हिन्दी / Hindi</span>
+              <svg class="lang-check hidden w-4 h-4 text-white shrink-0 ml-1" fill="currentColor" viewBox="0 0 20 20">
+                <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd" />
+              </svg>
+            </button>
+            <button type="button" data-lang="ta" class="lang-btn flex items-center justify-between px-3 py-2.5 rounded-xl text-xs sm:text-sm font-medium bg-[#F4F6F9] text-slate-800 hover:bg-slate-200 transition-all">
+              <span class="truncate">தமிழ் / Tamil</span>
+              <svg class="lang-check hidden w-4 h-4 text-white shrink-0 ml-1" fill="currentColor" viewBox="0 0 20 20">
+                <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd" />
+              </svg>
+            </button>
+            <button type="button" data-lang="te" class="lang-btn flex items-center justify-between px-3 py-2.5 rounded-xl text-xs sm:text-sm font-medium bg-[#F4F6F9] text-slate-800 hover:bg-slate-200 transition-all">
+              <span class="truncate">తెలుగు / Telugu</span>
+              <svg class="lang-check hidden w-4 h-4 text-white shrink-0 ml-1" fill="currentColor" viewBox="0 0 20 20">
+                <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Primary Action Button -->
+        <button type="button" id="explainBtn" class="w-full py-3 px-4 rounded-xl bg-[#1D70D8] hover:bg-[#175EB8] active:bg-[#144FA0] text-white font-semibold text-sm shadow-sm flex items-center justify-center gap-2 transition-colors disabled:opacity-60 disabled:cursor-not-allowed">
+          <span id="explainBtnIcon">✨</span>
+          <span id="explainBtnText">Explain My Report</span>
+        </button>
+
+        <!-- Error Alert Box -->
+        <div id="errorAlert" class="hidden rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs p-3"></div>
+
+        <!-- Bottom Banner Card -->
+        <div class="rounded-xl bg-[#EBF4FF] p-3.5 flex items-center justify-between gap-3">
+          <!-- Clean Flat SVG Hospital Illustration -->
+          <svg class="w-16 h-12 shrink-0" viewBox="0 0 80 60" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect x="14" y="14" width="52" height="42" rx="4" fill="#FFFFFF" stroke="#BFDBFE" stroke-width="2"/>
+            <rect x="30" y="6" width="20" height="10" rx="2" fill="#1D70D8"/>
+            <path d="M40 8.5V13.5M37.5 11H42.5" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/>
+            <rect x="22" y="22" width="8" height="8" rx="1.5" fill="#DBEAFE"/>
+            <rect x="36" y="22" width="8" height="8" rx="1.5" fill="#DBEAFE"/>
+            <rect x="50" y="22" width="8" height="8" rx="1.5" fill="#DBEAFE"/>
+            <rect x="22" y="34" width="8" height="8" rx="1.5" fill="#DBEAFE"/>
+            <rect x="50" y="34" width="8" height="8" rx="1.5" fill="#DBEAFE"/>
+            <rect x="35" y="38" width="10" height="18" rx="1.5" fill="#60A5FA"/>
+            <path d="M6 56H74" stroke="#93C5FD" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+          <p class="text-xs sm:text-sm italic font-medium text-[#1D70D8] text-right leading-snug">
+            Better Understanding, Healthier You ❤️
+          </p>
+        </div>
+      </section>
+
+      <!-- RIGHT PANEL (~70% width): Output Dashboard Card -->
+      <section class="w-full lg:w-[70%] bg-white rounded-2xl shadow-sm overflow-hidden flex flex-col">
+
+        <!-- Top Tab Bar -->
+        <nav class="border-b border-slate-200 px-4 sm:px-6 flex items-center gap-5 sm:gap-7 overflow-x-auto bg-white">
+          <button type="button" data-tab="section-summary" class="tab-btn active py-3.5 text-xs sm:text-sm whitespace-nowrap flex items-center gap-1.5 text-slate-600 hover:text-[#1D70D8]">
+            <span>📋</span><span>Patient Summary</span>
+          </button>
+          <button type="button" data-tab="section-timetable" class="tab-btn py-3.5 text-xs sm:text-sm whitespace-nowrap flex items-center gap-1.5 text-slate-600 hover:text-[#1D70D8]">
+            <span>💊</span><span>Medicine Timetable</span>
+          </button>
+          <button type="button" data-tab="section-danger" class="tab-btn py-3.5 text-xs sm:text-sm whitespace-nowrap flex items-center gap-1.5 text-slate-600 hover:text-[#1D70D8]">
+            <span>⚠️</span><span>Danger Signs</span>
+          </button>
+          <button type="button" data-tab="section-validation" class="tab-btn py-3.5 text-xs sm:text-sm whitespace-nowrap flex items-center gap-1.5 text-slate-600 hover:text-[#1D70D8]">
+            <span>🛡️</span><span>Validation</span>
+          </button>
+          <button type="button" data-tab="section-listen" class="tab-btn py-3.5 text-xs sm:text-sm whitespace-nowrap flex items-center gap-1.5 text-slate-600 hover:text-[#1D70D8]">
+            <span>🔊</span><span>Listen</span>
+          </button>
+        </nav>
+
+        <!-- Empty / Ready State (Before first report is explained) -->
+        <div id="emptyState" class="p-8 sm:p-12 text-center flex flex-col items-center justify-center gap-4">
+          <div class="w-16 h-16 rounded-2xl bg-[#EBF4FF] flex items-center justify-center">
+            <svg class="w-9 h-9 text-[#1D70D8]" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+          </div>
+          <div class="max-w-md">
+            <h3 class="text-lg font-bold text-slate-800">Ready to Simplify Your Discharge Summary</h3>
+            <p class="text-sm text-slate-500 mt-1.5">
+              Upload a discharge PDF, scanned image, or paste your report text on the left, choose your preferred language, and click <strong>✨ Explain My Report</strong>.
+            </p>
+          </div>
+        </div>
+
+        <!-- Dashboard Content (Populated after API response) -->
+        <div id="dashboardContent" class="hidden p-5 sm:p-6 flex flex-col gap-5">
+
+          <!-- Card 1: Plain-Language Summary (Soft Light-Blue #EBF4FF) -->
+          <div id="section-summary" class="rounded-2xl bg-[#EBF4FF] p-5 flex flex-col sm:flex-row items-start gap-4">
+            <!-- Friendly Flat SVG Patient/Doctor Avatar -->
+            <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-white shadow-sm flex items-center justify-center shrink-0">
+              <svg class="w-14 h-14" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <circle cx="32" cy="32" r="28" fill="#DBEAFE"/>
+                <circle cx="32" cy="24" r="10" fill="#FDBA74"/>
+                <path d="M22 22C22 16 26.5 13 32 13C37.5 13 42 16 42 22C40 19 36 18 32 18C28 18 24 19 22 22Z" fill="#334155"/>
+                <path d="M16 52C16 42 23 36 32 36C41 36 48 42 48 52" fill="#FFFFFF"/>
+                <path d="M26 37L32 45L38 37" stroke="#1D70D8" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+                <circle cx="32" cy="48" r="2.5" fill="#1D70D8"/>
+              </svg>
+            </div>
+            <div class="flex-1 min-w-0">
+              <h3 id="summaryHeading" class="text-base sm:text-lg font-bold text-[#1B2B4B] mb-2">
+                ಸರಳ ವೈದ್ಯಕೀಯ ಸಾರಾಂಶ
+              </h3>
+              <p id="summaryText" class="text-sm sm:text-base text-slate-800 leading-relaxed"></p>
+              <!-- Compact Yellow/Orange Allergy Badge -->
+              <div id="allergyBadgeContainer" class="hidden mt-3 flex flex-wrap gap-2"></div>
+            </div>
+          </div>
+
+          <!-- Card 2: Medicine Timetable -->
+          <div id="section-timetable" class="rounded-2xl border border-slate-200 bg-white p-5">
+            <div class="flex items-center gap-2.5 mb-3.5">
+              <span class="text-xl">💊</span>
+              <h3 id="timetableHeading" class="text-base sm:text-lg font-bold text-slate-900">
+                ಔಷಧಿ ವೇಳಾಪಟ್ಟಿ
+              </h3>
+            </div>
+            <div class="overflow-x-auto rounded-xl border border-slate-200">
+              <table class="w-full text-left border-collapse text-xs sm:text-sm">
+                <thead>
+                  <tr class="bg-[#E6F0FA] text-slate-800 font-semibold">
+                    <th id="colMedicine" class="py-3 px-3.5 border-b border-slate-200">Medicine Name (ಔಷಧಿ ಹೆಸರು)</th>
+                    <th id="colMorning" class="py-3 px-3.5 border-b border-slate-200">Morning (ಬೆಳಗ್ಗೆ)</th>
+                    <th id="colAfternoon" class="py-3 px-3.5 border-b border-slate-200">Afternoon (ಮಧ್ಯಾಹ್ನ)</th>
+                    <th id="colNight" class="py-3 px-3.5 border-b border-slate-200">Night (ರಾತ್ರಿ)</th>
+                    <th id="colDuration" class="py-3 px-3.5 border-b border-slate-200">How many days? (ಎಷ್ಟು ದಿನ?)</th>
+                  </tr>
+                </thead>
+                <tbody id="medicineTableBody" class="divide-y divide-slate-200"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Card 3: Danger Signs (Soft Pink/Red #FDECEC) -->
+          <div id="section-danger" class="rounded-2xl bg-[#FDECEC] border border-red-200/70 p-5 flex items-start justify-between gap-4">
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center gap-2.5 mb-2.5">
+                <!-- Red warning triangle icon -->
+                <svg class="w-6 h-6 text-red-600 shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                  <path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clip-rule="evenodd" />
+                </svg>
+                <h3 id="dangerHeading" class="text-base sm:text-lg font-bold text-red-800">
+                  ಎಚ್ಚರಿಕೆ ಸೂಚನೆಗಳು
+                </h3>
+              </div>
+              <ul id="dangerList" class="list-disc pl-5 space-y-1.5 text-sm text-red-900"></ul>
+            </div>
+            <!-- Red Emergency Siren SVG Icon on the right -->
+            <div class="hidden sm:flex w-14 h-14 rounded-2xl bg-white/70 items-center justify-center shrink-0">
+              <svg class="w-9 h-9 text-red-500" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M18 4V7M8.5 8.5L10.6 10.6M27.5 8.5L25.4 10.6M5 18H8M28 18H31" stroke="#EF4444" stroke-width="2.2" stroke-linecap="round"/>
+                <path d="M11 26V18C11 14.134 14.134 11 18 11C21.866 11 25 14.134 25 18V26H11Z" fill="#EF4444"/>
+                <rect x="9" y="26" width="18" height="4" rx="1.5" fill="#991B1B"/>
+              </svg>
+            </div>
+          </div>
+
+          <!-- Card 4: Medicine Validation (Soft Green #E8F8EE or Soft Red #FDECEC) -->
+          <div id="section-validation" class="rounded-2xl bg-[#E8F8EE] border border-emerald-200 p-5">
+            <div class="flex items-start gap-3">
+              <div id="validationIcon" class="shrink-0 mt-0.5">
+                <svg class="w-6 h-6 text-emerald-600" fill="currentColor" viewBox="0 0 20 20">
+                  <path fill-rule="evenodd" d="M2.166 4.999A11.954 11.954 0 0010 1.944 11.954 11.954 0 0017.834 5c.11.65.166 1.32.166 2.001 0 5.225-3.34 9.67-8 11.317C5.34 16.67 2 12.225 2 7c0-.682.057-1.35.166-2.001zm11.541 3.708a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
+                </svg>
+              </div>
+              <div class="flex-1">
+                <h3 id="validationHeading" class="text-base sm:text-lg font-bold text-emerald-900">
+                  ಔಷಧಿ ಪರಿಶೀಲನೆ
+                </h3>
+                <div id="validationBody" class="text-sm text-emerald-800 mt-1"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Card 5: Audio Player Bar (Soft Blue-Lavender #EBF1FA pill) -->
+          <div id="section-listen" class="rounded-full bg-[#EBF1FA] border border-blue-200/60 px-4 sm:px-5 py-3 flex flex-wrap items-center gap-3 sm:gap-4">
+            <div class="flex items-center gap-2 text-slate-800 text-xs sm:text-sm font-semibold">
+              <svg class="w-5 h-5 text-[#1D70D8] shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+              </svg>
+              <span id="listenLabel">Listen to this summary in Kannada</span>
+            </div>
+
+            <button type="button" id="playPauseBtn" class="w-9 h-9 rounded-full bg-[#1D70D8] hover:bg-[#175EB8] text-white flex items-center justify-center shadow-sm shrink-0 transition-colors" title="Play / Pause">
+              <svg id="playIcon" class="w-4 h-4 ml-0.5" fill="currentColor" viewBox="0 0 20 20">
+                <path d="M6.3 2.841A1.5 1.5 0 004 4.11V15.89a1.5 1.5 0 002.3 1.269l9.344-5.89a1.5 1.5 0 000-2.538L6.3 2.84z" />
+              </svg>
+              <svg id="pauseIcon" class="hidden w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+                <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zM7 8a1 1 0 012 0v4a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v4a1 1 0 102 0V8a1 1 0 00-1-1z" clip-rule="evenodd" />
+              </svg>
+            </button>
+
+            <input type="range" id="audioSeekBar" min="0" max="100" value="0" class="audio-seek flex-1 min-w-[120px]" />
+
+            <span id="audioTimeDisplay" class="text-xs font-mono text-slate-600 shrink-0">0:00 / 0:00</span>
+            <audio id="ttsAudio" class="hidden"></audio>
+          </div>
+
+          <!-- Doctor-Review Mode Audit Table (Hidden unless Doctor-Review Mode is toggled ON) -->
+          <div id="doctorReviewSection" class="hidden rounded-2xl border-2 border-[#1B2B4B]/20 bg-slate-50 p-5">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div>
+                <h3 class="text-base font-bold text-[#1B2B4B]">🩺 Doctor-Review Mode — Side-by-Side Audit</h3>
+                <p class="text-xs text-slate-500">Every translated item paired with its exact English source sentence and verification match score.</p>
+              </div>
+              <span id="auditOverallScore" class="px-3 py-1 rounded-full text-xs font-semibold bg-[#EBF4FF] text-[#1D70D8]">
+                Match Score: 100%
+              </span>
+            </div>
+            <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+              <table class="w-full text-left border-collapse text-xs sm:text-sm">
+                <thead>
+                  <tr class="bg-slate-100 text-slate-700 font-semibold">
+                    <th class="py-2.5 px-3 border-b border-slate-200">Section</th>
+                    <th class="py-2.5 px-3 border-b border-slate-200">Translated Output</th>
+                    <th class="py-2.5 px-3 border-b border-slate-200">English Source Sentence</th>
+                    <th class="py-2.5 px-3 border-b border-slate-200">Match Score</th>
+                  </tr>
+                </thead>
+                <tbody id="doctorReviewTableBody" class="divide-y divide-slate-200"></tbody>
+              </table>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <script>
+    const LOCALE = {
+      kn: {
+        name: "Kannada",
+        summaryHeading: "ಸರಳ ವೈದ್ಯಕೀಯ ಸಾರಾಂಶ",
+        timetableHeading: "ಔಷಧಿ ವೇಳಾಪಟ್ಟಿ",
+        dangerHeading: "ಎಚ್ಚರಿಕೆ ಸೂಚನೆಗಳು",
+        validationHeading: "ಔಷಧಿ ಪರಿಶೀಲನೆ",
+        colMedicine: "Medicine Name (ಔಷಧಿ ಹೆಸರು)",
+        colMorning: "Morning (ಬೆಳಗ್ಗೆ)",
+        colAfternoon: "Afternoon (ಮಧ್ಯಾಹ್ನ)",
+        colNight: "Night (ರಾತ್ರಿ)",
+        colDuration: "How many days? (ಎಷ್ಟು ದಿನ?)",
+        allergyPrefix: "ಅಲರ್ಜಿ (Allergies):",
+      },
+      hi: {
+        name: "Hindi",
+        summaryHeading: "सरल चिकित्सा सारांश",
+        timetableHeading: "दवा की समय-सारणी",
+        dangerHeading: "चेतावनी के संकेत",
+        validationHeading: "दवा सत्यापन",
+        colMedicine: "Medicine Name (दवा का नाम)",
+        colMorning: "Morning (सुबह)",
+        colAfternoon: "Afternoon (दोपहर)",
+        colNight: "Night (रात)",
+        colDuration: "How many days? (कितने दिन?)",
+        allergyPrefix: "एलर्जी (Allergies):",
+      },
+      ta: {
+        name: "Tamil",
+        summaryHeading: "எளிய மருத்துவ சுருக்கம்",
+        timetableHeading: "மருந்து அட்டவணை",
+        dangerHeading: "எச்சரிக்கை அறிகுறிகள்",
+        validationHeading: "மருந்து சரிபார்ப்பு",
+        colMedicine: "Medicine Name (மருந்தின் பெயர்)",
+        colMorning: "Morning (காலை)",
+        colAfternoon: "Afternoon (மதியம்)",
+        colNight: "Night (இரவு)",
+        colDuration: "How many days? (எத்தனை நாட்கள்?)",
+        allergyPrefix: "ஒவ்வாமை (Allergies):",
+      },
+      te: {
+        name: "Telugu",
+        summaryHeading: "సరళమైన వైద్య సారాంశం",
+        timetableHeading: "మందుల పట్టిక",
+        dangerHeading: "హెచ్చరిక సంకేతాలు",
+        validationHeading: "మందుల ధృవీకరణ",
+        colMedicine: "Medicine Name (మందు పేరు)",
+        colMorning: "Morning (ఉదయం)",
+        colAfternoon: "Afternoon (మధ్యాహ్నం)",
+        colNight: "Night (రాత్రి)",
+        colDuration: "How many days? (ఎన్ని రోజులు?)",
+        allergyPrefix: "అలెర్జీలు (Allergies):",
+      },
+    };
+
+    const SAMPLE_REPORT = `DISCHARGE SUMMARY
+Patient Name: Ramesh K. | Age/Sex: 48 / Male
+Diagnosis: Acute Appendicitis (Post Laparoscopic Appendectomy)
+Allergic To: Sulfa drugs (causes skin rash)
+
+Hospital Course:
+Patient underwent uncomplicated laparoscopic appendectomy on 28/11/2026. Post-operative recovery was smooth. Tolerating oral diet and ambulating well.
+
+Discharge Medications:
+1. Tab. Pantoprazole 40 mg - 1 tablet in the morning before breakfast for 7 days.
+2. Tab. Paracetamol 500 mg - 1 tablet in the morning, 1 tablet in the afternoon, and 1 tablet at night after food for 5 days for pain.
+3. Oral rehydration salts - As directed if needed for hydration.
+
+Danger Signs / When to Seek Urgent Care:
+- High fever above 101°F or chills.
+- Severe or worsening abdominal pain, persistent vomiting.
+- Redness, swelling, pus, or bleeding from the surgical wound.`;
+
+    let selectedLanguage = "kn";
+    let selectedFile = null;
+    let lastApiResponse = null;
+    let currentAudioUrl = null;
+    let audioLoadedForKey = null;
+
+    const fileInput = document.getElementById("fileInput");
+    const dropzone = document.getElementById("dropzone");
+    const filePillContainer = document.getElementById("filePillContainer");
+    const fileNameText = document.getElementById("fileNameText");
+    const changeFileBtn = document.getElementById("changeFileBtn");
+    const pageSelectorContainer = document.getElementById("pageSelectorContainer");
+    const pageSelect = document.getElementById("pageSelect");
+    const togglePasteBtn = document.getElementById("togglePasteBtn");
+    const pasteContainer = document.getElementById("pasteContainer");
+    const pasteTextarea = document.getElementById("pasteTextarea");
+    const loadSampleBtn = document.getElementById("loadSampleBtn");
+    const explainBtn = document.getElementById("explainBtn");
+    const explainBtnIcon = document.getElementById("explainBtnIcon");
+    const explainBtnText = document.getElementById("explainBtnText");
+    const errorAlert = document.getElementById("errorAlert");
+
+    const doctorReviewToggle = document.getElementById("doctorReviewToggle");
+    const simulateHallucination = document.getElementById("simulateHallucination");
+
+    const emptyState = document.getElementById("emptyState");
+    const dashboardContent = document.getElementById("dashboardContent");
+    const doctorReviewSection = document.getElementById("doctorReviewSection");
+
+    const ttsAudio = document.getElementById("ttsAudio");
+    const playPauseBtn = document.getElementById("playPauseBtn");
+    const playIcon = document.getElementById("playIcon");
+    const pauseIcon = document.getElementById("pauseIcon");
+    const audioSeekBar = document.getElementById("audioSeekBar");
+    const audioTimeDisplay = document.getElementById("audioTimeDisplay");
+
+    // Language Selection
+    document.querySelectorAll(".lang-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        selectedLanguage = btn.dataset.lang;
+        document.querySelectorAll(".lang-btn").forEach((b) => {
+          const isSelected = b.dataset.lang === selectedLanguage;
+          b.classList.toggle("bg-[#1D70D8]", isSelected);
+          b.classList.toggle("text-white", isSelected);
+          b.classList.toggle("shadow-sm", isSelected);
+          b.classList.toggle("bg-[#F4F6F9]", !isSelected);
+          b.classList.toggle("text-slate-800", !isSelected);
+          b.querySelector(".lang-check").classList.toggle("hidden", !isSelected);
+        });
+      });
+    });
+
+    // Tab Navigation
+    document.querySelectorAll(".tab-btn").forEach((tab) => {
+      tab.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach((t) => t.classList.remove("active"));
+        tab.classList.add("active");
+        const targetEl = document.getElementById(tab.dataset.tab);
+        if (targetEl && !dashboardContent.classList.contains("hidden")) {
+          targetEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        }
+      });
+    });
+
+    // File Upload & Drag/Drop
+    dropzone.addEventListener("click", () => fileInput.click());
+    changeFileBtn.addEventListener("click", () => fileInput.click());
+
+    dropzone.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      dropzone.classList.add("border-[#1D70D8]", "bg-[#EBF4FF]/60");
+    });
+    dropzone.addEventListener("dragleave", () => {
+      dropzone.classList.remove("border-[#1D70D8]", "bg-[#EBF4FF]/60");
+    });
+    dropzone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropzone.classList.remove("border-[#1D70D8]", "bg-[#EBF4FF]/60");
+      if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+        handleSelectedFile(e.dataTransfer.files[0]);
+      }
+    });
+    fileInput.addEventListener("change", () => {
+      if (fileInput.files && fileInput.files[0]) {
+        handleSelectedFile(fileInput.files[0]);
+      }
+    });
+
+    async function handleSelectedFile(file) {
+      selectedFile = file;
+      fileNameText.textContent = file.name;
+      dropzone.classList.add("hidden");
+      filePillContainer.classList.remove("hidden");
+      errorAlert.classList.add("hidden");
+
+      // Inspect file for multi-page PDF support
+      pageSelectorContainer.classList.add("hidden");
+      pageSelect.innerHTML = '<option value="1">Page 1</option>';
+
+      if (file.name.toLowerCase().endsWith(".pdf")) {
+        try {
+          const formData = new FormData();
+          formData.append("file", file);
+          const res = await fetch("/api/inspect-file", { method: "POST", body: formData });
+          if (res.ok) {
+            const data = await res.json();
+            if (data.page_count > 1) {
+              pageSelect.innerHTML = "";
+              for (let i = 1; i <= data.page_count; i++) {
+                const opt = document.createElement("option");
+                opt.value = String(i);
+                opt.textContent = `Page ${i}`;
+                pageSelect.appendChild(opt);
+              }
+              pageSelectorContainer.classList.remove("hidden");
+            }
+          }
+        } catch (err) {
+          console.warn("Could not inspect PDF page count:", err);
+        }
+      }
+    }
+
+    // Paste Text Toggle
+    togglePasteBtn.addEventListener("click", () => {
+      pasteContainer.classList.toggle("hidden");
+    });
+
+    loadSampleBtn.addEventListener("click", () => {
+      pasteTextarea.value = SAMPLE_REPORT;
+      selectedFile = null;
+      dropzone.classList.remove("hidden");
+      filePillContainer.classList.add("hidden");
+      pageSelectorContainer.classList.add("hidden");
+    });
+
+    // Doctor-Review Mode Toggle
+    doctorReviewToggle.addEventListener("change", () => {
+      if (lastApiResponse) {
+        doctorReviewSection.classList.toggle("hidden", !doctorReviewToggle.checked);
+      }
+    });
+
+    // Explain My Report Submission
+    explainBtn.addEventListener("click", async () => {
+      errorAlert.classList.add("hidden");
+
+      const pastedText = pasteTextarea.value.trim();
+      if (!selectedFile && !pastedText) {
+        showError("Please upload a discharge summary file or paste the report text.");
+        return;
+      }
+
+      setLoading(true);
+      resetAudioPlayer();
+
+      try {
+        const formData = new FormData();
+        if (selectedFile) {
+          formData.append("file", selectedFile);
+          formData.append("page_number", pageSelect.value || "1");
+        } else {
+          formData.append("text_input", pastedText);
+        }
+        formData.append("language", selectedLanguage);
+        formData.append("simulate_hallucination", simulateHallucination.checked ? "true" : "false");
+
+        const response = await fetch("/api/explain", {
+          method: "POST",
+          body: formData,
+        });
+
+        const data = await response.json();
+        if (!response.ok) {
+          throw new Error(data.detail || "Failed to process discharge summary.");
+        }
+
+        lastApiResponse = data;
+        renderDashboard(data);
+      } catch (err) {
+        showError(err.message || "An unexpected error occurred.");
+      } finally {
+        setLoading(false);
+      }
+    });
+
+    function setLoading(isLoading) {
+      explainBtn.disabled = isLoading;
+      if (isLoading) {
+        explainBtnIcon.innerHTML = `<svg class="animate-spin h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>`;
+        explainBtnText.textContent = "Explaining Report...";
+      } else {
+        explainBtnIcon.textContent = "✨";
+        explainBtnText.textContent = "Explain My Report";
+      }
+    }
+
+    function showError(msg) {
+      errorAlert.textContent = msg;
+      errorAlert.classList.remove("hidden");
+    }
+
+    function escapeHtml(str) {
+      const div = document.createElement("div");
+      div.textContent = str ?? "";
+      return div.innerHTML;
+    }
+
+    function renderDashboard(data) {
+      const lang = data.language || "kn";
+      const loc = LOCALE[lang] || LOCALE.kn;
+      const exp = data.explanation;
+      const ver = data.verification;
+
+      emptyState.classList.add("hidden");
+      dashboardContent.classList.remove("hidden");
+
+      // Card 1: Plain-Language Summary
+      document.getElementById("summaryHeading").textContent = loc.summaryHeading;
+      const summaryParagraph = (exp.summary_lines || []).map((l) => l.text_regional).join(" ");
+      document.getElementById("summaryText").textContent = summaryParagraph;
+
+      const allergyContainer = document.getElementById("allergyBadgeContainer");
+      allergyContainer.innerHTML = "";
+      if (exp.allergies_regional && exp.allergies_regional.length > 0) {
+        allergyContainer.classList.remove("hidden");
+        exp.allergies_regional.forEach((allergy) => {
+          const badge = document.createElement("span");
+          badge.className = "inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-900 border border-amber-300";
+          badge.innerHTML = `<span>⚠️ ${escapeHtml(loc.allergyPrefix)}</span><span>${escapeHtml(allergy)}</span>`;
+          allergyContainer.appendChild(badge);
+        });
+      } else {
+        allergyContainer.classList.add("hidden");
+      }
+
+      // Card 2: Medicine Timetable
+      document.getElementById("timetableHeading").textContent = loc.timetableHeading;
+      document.getElementById("colMedicine").textContent = loc.colMedicine;
+      document.getElementById("colMorning").textContent = loc.colMorning;
+      document.getElementById("colAfternoon").textContent = loc.colAfternoon;
+      document.getElementById("colNight").textContent = loc.colNight;
+      document.getElementById("colDuration").textContent = loc.colDuration;
+
+      const medBody = document.getElementById("medicineTableBody");
+      medBody.innerHTML = "";
+
+      (exp.medicine_timetable || []).forEach((med, idx) => {
+        const verResult = ver.item_results && ver.item_results[idx] ? ver.item_results[idx] : { verified: true };
+        const isFlagged = !verResult.verified;
+
+        const tr = document.createElement("tr");
+        tr.className = isFlagged ? "bg-red-50 text-red-900" : "hover:bg-slate-50";
+
+        const unverifiedBadge = isFlagged
+          ? `<span class="ml-2 inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold bg-red-600 text-white">⚠️ UNVERIFIED</span>`
+          : "";
+
+        tr.innerHTML = `
+          <td class="py-3 px-3.5 font-medium">
+            <div>${escapeHtml(med.drug_name_regional)} ${unverifiedBadge}</div>
+            <div class="text-xs ${isFlagged ? "text-red-700" : "text-slate-500"} mt-0.5">${escapeHtml(med.dose_regional || med.english_dose)}</div>
+          </td>
+          <td class="py-3 px-3.5">${escapeHtml(med.morning)}</td>
+          <td class="py-3 px-3.5">${escapeHtml(med.afternoon)}</td>
+          <td class="py-3 px-3.5">${escapeHtml(med.night)}</td>
+          <td class="py-3 px-3.5">${escapeHtml(med.duration_regional)}</td>
+        `;
+        medBody.appendChild(tr);
+      });
+
+      if (!exp.medicine_timetable || exp.medicine_timetable.length === 0) {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `<td colspan="5" class="py-4 px-4 text-center text-slate-500 text-sm">No discharge medications listed in this report.</td>`;
+        medBody.appendChild(tr);
+      }
+
+      // Card 3: Danger Signs
+      document.getElementById("dangerHeading").textContent = loc.dangerHeading;
+      const dangerList = document.getElementById("dangerList");
+      dangerList.innerHTML = "";
+      (exp.danger_signs || []).forEach((sign) => {
+        const li = document.createElement("li");
+        li.textContent = sign.text_regional;
+        dangerList.appendChild(li);
+      });
+
+      // Card 4: Medicine Validation
+      const valCard = document.getElementById("section-validation");
+      const valIcon = document.getElementById("validationIcon");
+      const valHeading = document.getElementById("validationHeading");
+      const valBody = document.getElementById("validationBody");
+      valHeading.textContent = loc.validationHeading;
+
+      if (ver.all_verified) {
+        valCard.className = "rounded-2xl bg-[#E8F8EE] border border-emerald-200 p-5";
+        valHeading.className = "text-base sm:text-lg font-bold text-emerald-900";
+        valBody.className = "text-sm text-emerald-800 mt-1";
+        valIcon.innerHTML = `<svg class="w-6 h-6 text-emerald-600" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M2.166 4.999A11.954 11.954 0 0010 1.944 11.954 11.954 0 0017.834 5c.11.65.166 1.32.166 2.001 0 5.225-3.34 9.67-8 11.317C5.34 16.67 2 12.225 2 7c0-.682.057-1.35.166-2.001zm11.541 3.708a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" /></svg>`;
+        valBody.innerHTML = `<p>✅ All medicines and doses match the original discharge document. No new or unverified medicines were added.</p>`;
+      } else {
+        valCard.className = "rounded-2xl bg-[#FDECEC] border border-red-300 p-5";
+        valHeading.className = "text-base sm:text-lg font-bold text-red-900";
+        valBody.className = "text-sm text-red-800 mt-1";
+        valIcon.innerHTML = `<svg class="w-6 h-6 text-red-600" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clip-rule="evenodd" /></svg>`;
+        const flaggedHtml = ver.flagged_items
+          .map(
+            (item) =>
+              `<li><strong>${escapeHtml(item.english_drug_name)} (${escapeHtml(item.english_dose)})</strong> — ${escapeHtml(item.reason)}</li>`
+          )
+          .join("");
+        valBody.innerHTML = `
+          <p class="font-semibold mb-1.5">⚠️ Safety Alert: The following medicine(s) or dose(s) could not be verified against the source report:</p>
+          <ul class="list-disc pl-5 space-y-1">${flaggedHtml}</ul>
+        `;
+      }
+
+      // Card 5: Audio Player Label
+      document.getElementById("listenLabel").textContent = `Listen to this summary in ${loc.name}`;
+
+      // Doctor-Review Mode Audit Table
+      renderDoctorAudit(exp, ver);
+      doctorReviewSection.classList.toggle("hidden", !doctorReviewToggle.checked);
+    }
+
+    function renderDoctorAudit(exp, ver) {
+      document.getElementById("auditOverallScore").textContent = `Medicine Match Score: ${ver.overall_score}%`;
+      const tbody = document.getElementById("doctorReviewTableBody");
+      tbody.innerHTML = "";
+
+      (exp.summary_lines || []).forEach((line) => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td class="py-2.5 px-3 font-medium text-slate-600">Summary</td>
+          <td class="py-2.5 px-3 text-slate-900">${escapeHtml(line.text_regional)}</td>
+          <td class="py-2.5 px-3 text-slate-600 italic">"${escapeHtml(line.source_sentence)}"</td>
+          <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded bg-blue-50 text-blue-700 text-xs font-semibold">Grounded</span></td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      (exp.medicine_timetable || []).forEach((med, idx) => {
+        const res = ver.item_results && ver.item_results[idx] ? ver.item_results[idx] : { verified: true, drug_score: 100 };
+        const badge = res.verified
+          ? `<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-xs font-semibold">${res.drug_score}% ✓</span>`
+          : `<span class="px-2 py-0.5 rounded bg-red-100 text-red-800 text-xs font-semibold">${res.drug_score}% ⚠️</span>`;
+
+        const tr = document.createElement("tr");
+        if (!res.verified) tr.className = "bg-red-50/70";
+        tr.innerHTML = `
+          <td class="py-2.5 px-3 font-medium text-slate-600">Medicine</td>
+          <td class="py-2.5 px-3 text-slate-900">${escapeHtml(med.drug_name_regional)} (${escapeHtml(med.dose_regional)})</td>
+          <td class="py-2.5 px-3 text-slate-600 italic">"${escapeHtml(med.source_sentence)}"</td>
+          <td class="py-2.5 px-3">${badge}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      (exp.danger_signs || []).forEach((sign) => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td class="py-2.5 px-3 font-medium text-slate-600">Danger Sign</td>
+          <td class="py-2.5 px-3 text-slate-900">${escapeHtml(sign.text_regional)}</td>
+          <td class="py-2.5 px-3 text-slate-600 italic">"${escapeHtml(sign.source_sentence)}"</td>
+          <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded bg-blue-50 text-blue-700 text-xs font-semibold">Grounded</span></td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    // Audio Player Logic (wired to /api/tts)
+    function resetAudioPlayer() {
+      ttsAudio.pause();
+      ttsAudio.currentTime = 0;
+      if (currentAudioUrl) {
+        URL.revokeObjectURL(currentAudioUrl);
+        currentAudioUrl = null;
+      }
+      audioLoadedForKey = null;
+      audioSeekBar.value = 0;
+      audioTimeDisplay.textContent = "0:00 / 0:00";
+      playIcon.classList.remove("hidden");
+      pauseIcon.classList.add("hidden");
+    }
+
+    function formatTime(secs) {
+      if (!isFinite(secs) || secs < 0) return "0:00";
+      const m = Math.floor(secs / 60);
+      const s = Math.floor(secs % 60);
+      return `${m}:${s.toString().padStart(2, "0")}`;
+    }
+
+    playPauseBtn.addEventListener("click", async () => {
+      if (!lastApiResponse) return;
+
+      const exp = lastApiResponse.explanation;
+      const lang = lastApiResponse.language || "kn";
+      const summaryText = (exp.summary_lines || []).map((l) => l.text_regional).join(". ");
+      const dangerText = (exp.danger_signs || []).map((d) => d.text_regional).join(". ");
+      const combinedText = `${summaryText}. ${dangerText}`.trim();
+      const cacheKey = `${lang}:${combinedText}`;
+
+      if (!ttsAudio.paused) {
+        ttsAudio.pause();
+        return;
+      }
+
+      if (audioLoadedForKey !== cacheKey) {
+        playPauseBtn.disabled = true;
+        try {
+          const res = await fetch("/api/tts", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ text: combinedText, language: lang }),
+          });
+          if (!res.ok) throw new Error("Audio generation failed");
+          const blob = await res.blob();
+          if (currentAudioUrl) URL.revokeObjectURL(currentAudioUrl);
+          currentAudioUrl = URL.createObjectURL(blob);
+          ttsAudio.src = currentAudioUrl;
+          audioLoadedForKey = cacheKey;
+        } catch (err) {
+          showError("Could not generate audio: " + err.message);
+          playPauseBtn.disabled = false;
+          return;
+        }
+        playPauseBtn.disabled = false;
+      }
+
+      await ttsAudio.play();
+    });
+
+    ttsAudio.addEventListener("play", () => {
+      playIcon.classList.add("hidden");
+      pauseIcon.classList.remove("hidden");
+    });
+
+    ttsAudio.addEventListener("pause", () => {
+      playIcon.classList.remove("hidden");
+      pauseIcon.classList.add("hidden");
+    });
+
+    ttsAudio.addEventListener("ended", () => {
+      playIcon.classList.remove("hidden");
+      pauseIcon.classList.add("hidden");
+      audioSeekBar.value = 0;
+    });
+
+    ttsAudio.addEventListener("loadedmetadata", () => {
+      audioTimeDisplay.textContent = `${formatTime(ttsAudio.currentTime)} / ${formatTime(ttsAudio.duration)}`;
+    });
+
+    ttsAudio.addEventListener("timeupdate", () => {
+      if (ttsAudio.duration) {
+        audioSeekBar.value = (ttsAudio.currentTime / ttsAudio.duration) * 100;
+        audioTimeDisplay.textContent = `${formatTime(ttsAudio.currentTime)} / ${formatTime(ttsAudio.duration)}`;
+      }
+    });
+
+    audioSeekBar.addEventListener("input", () => {
+      if (ttsAudio.duration) {
+        ttsAudio.currentTime = (audioSeekBar.value / 100) * ttsAudio.duration;
+      }
+    });
+  </script>
+</body>
+</html>
